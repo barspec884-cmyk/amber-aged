@@ -1,0 +1,248 @@
+﻿<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Amber-Aged v2 — Brown Gauge on Black</title>
+<style>
+:root{
+  --bg:#000;             /* 背景は真っ黒 */
+  --card:#0d0d0d;        /* カードも黒系 */
+  --ink:#fff;
+  --muted:#aaa;
+  --amber-dark:#5b2a0c;  /* 濃い琥珀ブラウン */
+  --amber-mid:#a86b2a;   /* 中間アンバー */
+}
+html,body{
+  height:100%;margin:0;background:var(--bg);color:var(--ink);
+  font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+body{touch-action:none;display:flex;align-items:center;justify-content:center;}
+.wrap{width:100%;max-width:420px;padding:min(4vw,16px);}
+.card{
+  background:var(--card);border-radius:22px;
+  padding:min(4vw,16px);
+  box-shadow:0 4px 18px rgba(0,0,0,.5);
+}
+h1{text-align:center;font-size:clamp(1rem,4vw,1.4rem);margin:0 0 12px;}
+.knob-box{
+  position:relative;display:grid;place-items:center;
+  aspect-ratio:1/1;max-width:88vw;margin:6px auto;
+}
+svg{width:100%;height:100%;display:block;}
+.arc-bg{
+  stroke:var(--amber-dark);
+  stroke-width:16;fill:none;opacity:.35;
+}
+.arc-val{
+  stroke:url(#grad);
+  stroke-width:16;fill:none;stroke-linecap:round;
+  transition:stroke-dasharray .12s;
+}
+.tick{stroke:var(--amber-mid);stroke-width:1.6;opacity:.9;}
+.tick--major{stroke:var(--amber-mid);stroke-width:2.4;}
+.lbl{
+  font-size:clamp(8px,1.6vw,11px);fill:#dcbfa0;
+  dominant-baseline:middle;text-anchor:middle;
+}
+.lbl--special{fill:#fff;font-weight:700;}
+.center{
+  position:absolute;width:52%;aspect-ratio:1/1;
+  border-radius:50%;background:#000;   /* 内円も黒 */
+  display:grid;place-items:center;
+  box-shadow:inset 0 0 20px rgba(0,0,0,.8),0 0 8px rgba(255,255,255,.05);
+}
+.value{
+  font-size:clamp(24px,6vw,46px);font-weight:800;text-align:center;line-height:1.1;
+  color:#ffb347;
+}
+.sub{font-size:clamp(11px,2.3vw,13px);color:var(--muted);text-align:center;margin:8px 0;}
+.knob{
+  position:absolute;width:56px;height:56px;border-radius:50%;
+  background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);
+  display:grid;place-items:center;touch-action:none;cursor:pointer;
+}
+.knob-dot{
+  width:72%;height:72%;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,#fff,#ccc);
+  outline:3px solid rgba(255,180,0,.4);
+}
+.footer{
+  display:flex;justify-content:space-between;align-items:center;margin-top:10px;
+}
+.btn{
+  flex:1;text-align:center;margin:0 4px;
+  padding:10px 0;border-radius:14px;font-weight:700;cursor:pointer;
+  font-size:clamp(13px,3vw,15px);
+}
+.btn-reset{background:#333;color:#fff;}
+.btn-next{background:#ffb347;color:#000;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Amber-Aged</h1>
+    <div class="knob-box" id="box">
+      <svg viewBox="0 0 300 300" id="svg">
+<defs>
+<linearGradient id="grad" x1="0%" y1="100%" x2="0%" y2="100%">
+<stop offset="0%" stop-color="#ffffff"/>
+<stop offset="15%" stop-color="#ffe5b4"/>
+<stop offset="35%" stop-color="#ffb347"/>
+<stop offset="55%" stop-color="#995511"/>
+<stop offset="63%" stop-color="#663300"/>
+<stop offset="75%" stop-color="#5b2a0c"/>
+<stop offset="100%" stop-color="#2b0c00"/>
+</linearGradient>
+</defs>
+        <circle class="arc-bg" cx="150" cy="150" r="110"></circle>
+        <g id="ticks"></g>
+        <g id="labels"></g>
+        <circle id="arc" class="arc-val" cx="150" cy="150" r="110"
+                stroke-dasharray="0 690" transform="rotate(-90 150 150)"></circle>
+      </svg>
+      <div class="center"><div class="value" id="val">New Make</div></div>
+      <div class="knob" id="knob"><div class="knob-dot"></div></div>
+    </div>
+    <div class="sub">タップ・ドラッグで調整できます</div>
+    <div class="footer">
+      <div class="btn btn-reset" id="reset">リセット</div>
+      <div class="btn btn-next">次へ</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const labels=["New Pot","New Make","Now Born",...Array.from({length:98},(_,i)=>`${i+3}Y`)];
+  const MIN=0,MAX=labels.length-1,INITIAL=1,R=110,CIRC=2*Math.PI*R;
+  const box=document.getElementById("box"),
+        svg=document.getElementById("svg"),
+        arc=document.getElementById("arc"),
+        ticksG=document.getElementById("ticks"),
+        labelsG=document.getElementById("labels"),
+        knob=document.getElementById("knob"),
+        valEl=document.getElementById("val"),
+        btnReset=document.getElementById("reset");
+
+  function ratioToYear(r){
+    if(r<=0.15){
+      if(r<0.05)return 0;
+      if(r<0.10)return 1;
+      return 2;
+    }else if(r<=0.75){
+      const sub=(r-0.15)/0.60;
+      return 3+sub*(50-3);
+    }else{
+      const sub=(r-0.75)/0.25;
+      return 50+sub*50;
+    }
+  }
+  function yearToRatio(y){
+    if(y<3){
+      if(y<1)return 0.025;
+      if(y<2)return 0.075;
+      return 0.125;
+    }else if(y<=50){
+      const sub=(y-3)/(50-3);
+      return 0.15+sub*0.60;
+    }else{
+      const sub=(y-50)/50;
+      return 0.75+sub*0.25;
+    }
+  }
+
+ function buildTicksAndLabels(){
+  const cx=150,cy=150;ticksG.innerHTML="";labelsG.innerHTML="";
+  for(let i=0;i<=MAX;i++){
+    const y=i,r=yearToRatio(y),ang=r*2*Math.PI-Math.PI/2;
+
+    const len=(i%5===0)?12:7,cls=(i%5===0)?'tick tick--major':'tick';
+    const rOut=R+14,rIn=rOut-len;
+    const x1=cx+rOut*Math.cos(ang),y1=cy+rOut*Math.sin(ang);
+    const x2=cx+rIn*Math.cos(ang),y2=cy+rIn*Math.sin(ang);
+    const l=document.createElementNS("http://www.w3.org/2000/svg","line");
+    l.setAttribute("x1",x1);l.setAttribute("y1",y1);
+    l.setAttribute("x2",x2);l.setAttribute("y2",y2);
+    l.setAttribute("class",cls);ticksG.appendChild(l);
+
+    // ---- ラベル描画 ----
+    if(i<3 || i%10===0){
+      // 通常角度
+      let angleOffset = 0;
+
+      // 🟠 New Pot / Make / Born のみ 右方向へ +7度シフト
+      if(i === 0 || i === 1 || i === 2){
+        angleOffset = 7 * Math.PI/180; // 7度をラジアンに変換
+      }
+
+      const rt = R + 28;
+      const tx = cx + rt * Math.cos(ang + angleOffset);
+      const ty = cy + rt * Math.sin(ang + angleOffset);
+
+      const t = document.createElementNS("http://www.w3.org/2000/svg","text");
+      t.textContent = labels[i];
+      t.setAttribute("x", tx);
+      t.setAttribute("y", ty);
+      t.setAttribute("class", "lbl" + (i<3 ? " lbl--special" : ""));
+      labelsG.appendChild(t);
+    }
+  }
+}
+
+  const center={x:0,y:0};
+  function computeCenter(){
+    const r=box.getBoundingClientRect();
+    center.x=r.left+r.width/2;
+    center.y=r.top+r.height/2;
+  }
+  function idxToAngle(i){const ratio=yearToRatio(i);return ratio*2*Math.PI-Math.PI/2;}
+  function placeKnob(i){
+    const rect=box.getBoundingClientRect();
+    const th=idxToAngle(i);
+    const kx=rect.width/2+R*Math.cos(th);
+    const ky=rect.height/2+R*Math.sin(th);
+    knob.style.left=(kx-knob.offsetWidth/2)+"px";
+    knob.style.top=(ky-knob.offsetHeight/2)+"px";
+  }
+  function setArc(i){
+    const ratio=yearToRatio(i);
+    const f=CIRC*ratio;
+    arc.setAttribute("stroke-dasharray",`${f} ${CIRC-f}`);
+  }
+
+  let idx=INITIAL;
+  function render(){valEl.textContent=labels[idx];placeKnob(idx);setArc(idx);}
+  function clamp(v,min,max){return Math.min(max,Math.max(min,v));}
+  function angleToIndex(x,y){
+    const dx=x-center.x,dy=y-center.y;
+    let ang=Math.atan2(dy,dx);
+    ang+=Math.PI/2;if(ang<0)ang+=2*Math.PI;
+    const r=ang/(2*Math.PI);
+    const yr=Math.round(ratioToYear(r));
+    return clamp(yr,MIN,MAX);
+  }
+
+  let drag=false;
+  knob.addEventListener("pointerdown",e=>{drag=true;computeCenter();e.preventDefault();});
+  window.addEventListener("pointermove",e=>{
+    if(!drag)return;const p=e.touches?e.touches[0]:e;
+    idx=angleToIndex(p.clientX,p.clientY);render();
+  });
+  window.addEventListener("pointerup",()=>drag=false);
+  svg.addEventListener("pointerdown",e=>{computeCenter();idx=angleToIndex(e.clientX,e.clientY);render();});
+  knob.tabIndex=0;
+  knob.addEventListener("keydown",e=>{
+    if(e.key==="ArrowRight"||e.key==="ArrowDown"){idx=clamp(idx+1,MIN,MAX);render();}
+    if(e.key==="ArrowLeft"||e.key==="ArrowUp"){idx=clamp(idx-1,MIN,MAX);render();}
+  });
+  btnReset.addEventListener("click",()=>{idx=INITIAL;render();});
+
+  buildTicksAndLabels();computeCenter();render();
+  window.addEventListener("resize",()=>{computeCenter();render();});
+})();
+</script>
+</body>
+</html>
